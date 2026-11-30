@@ -1,0 +1,22 @@
+name: Sync on Public Transition
+
+on:
+  public:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  trigger-sync:
+    name: Trigger github-config sync
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch bicole/github-config sync
+        env:
+          GH_TOKEN: ${{ secrets.GH_CONFIG_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run sync.yml \
+            --repo "${{ github.repository_owner }}/github-config" \
+            -f "repo=${{ github.event.repository.name }}" || \
+          echo "::warning::Could not dispatch github-config sync (set GH_CONFIG_TOKEN for cross-repo workflow dispatch). Release compliance-gate will still hard-block until synced."

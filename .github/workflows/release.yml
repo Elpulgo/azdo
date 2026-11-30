@@ -9,7 +9,11 @@ permissions:
   contents: write
 
 jobs:
+  compliance-gate:
+    uses: bicole/github-config/.github/workflows/compliance-check.yml@main
+
   release:
+    needs: compliance-gate
     runs-on: ubuntu-latest
 
     steps:
