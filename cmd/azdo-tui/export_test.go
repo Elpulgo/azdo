@@ -1,18 +1,38 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Elpulgo/azdo/internal/config"
+)
 
 func TestResolveScope(t *testing.T) {
-	if got, err := resolveScope("", []string{"only"}); err != nil || got != "only" {
-		t.Errorf("single scope: got %q, %v", got, err)
+	azure := &config.Config{Organization: "org", Projects: []string{"P"}}
+	both := &config.Config{Organization: "org", Projects: []string{"P"}}
+	both.GitHub.Repos = []string{"acme/api"}
+	noOrg := &config.Config{Projects: []string{"P"}}
+	noOrg.GitHub.Repos = []string{"acme/api"}
+
+	cases := []struct {
+		name, flag string
+		cfg        *config.Config
+		want       string
+		wantErr    bool
+	}{
+		{"single scope is the default", "", azure, "P", false},
+		{"flag selects Azure project", "P", both, "P", false},
+		{"flag selects GitHub repo", "acme/api", both, "acme/api", false},
+		{"several scopes need the flag", "", both, "", true},
+		{"unknown flag scope", "Other", both, "", true},
+		{"projects without organization are ignored", "", noOrg, "acme/api", false},
+		{"nothing configured", "", &config.Config{}, "", true},
 	}
-	if got, err := resolveScope("b", []string{"a", "b"}); err != nil || got != "b" {
-		t.Errorf("flag wins: got %q, %v", got, err)
-	}
-	if _, err := resolveScope("", []string{"a", "b"}); err == nil {
-		t.Error("several scopes without flag: want error, got nil")
-	}
-	if _, err := resolveScope("", nil); err == nil {
-		t.Error("no scopes: want error, got nil")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := resolveScope(tc.flag, tc.cfg)
+			if (err != nil) != tc.wantErr || got != tc.want {
+				t.Errorf("got %q, %v; want %q, error=%v", got, err, tc.want, tc.wantErr)
+			}
+		})
 	}
 }

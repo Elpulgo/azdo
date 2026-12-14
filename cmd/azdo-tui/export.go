@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -34,11 +35,11 @@ func runExport(args []string) error {
 	if err != nil {
 		return err
 	}
-	p, err := newCLIProvider(cfg)
+	s, err := resolveScope(*scope, cfg)
 	if err != nil {
 		return err
 	}
-	s, err := resolveScope(*scope, p.Scopes())
+	p, err := newCLIProvider(cfg, s)
 	if err != nil {
 		return err
 	}
@@ -55,48 +56,54 @@ func runExport(args []string) error {
 	return nil
 }
 
-// resolveScope returns flagScope, or the only configured scope when the flag
-// is empty.
-func resolveScope(flagScope string, scopes []string) (string, error) {
-	if flagScope != "" {
-		return flagScope, nil
+// resolveScope returns flagScope if it is configured, or the only configured
+// scope when the flag is empty.
+func resolveScope(flagScope string, cfg *config.Config) (string, error) {
+	var scopes []string
+	if cfg.HasAzure() {
+		scopes = append(scopes, cfg.Projects...)
 	}
-	if len(scopes) != 1 {
+	if cfg.HasGitHub() {
+		scopes = append(scopes, cfg.GitHub.Repos...)
+	}
+	switch {
+	case flagScope != "" && slices.Contains(scopes, flagScope):
+		return flagScope, nil
+	case flagScope != "":
+		return "", fmt.Errorf("scope %q is not configured; configured scopes: %s", flagScope, strings.Join(scopes, ", "))
+	case len(scopes) == 1:
+		return scopes[0], nil
+	case len(scopes) == 0:
+		return "", fmt.Errorf("no provider configured: run 'azdo' once to set up Azure DevOps or GitHub")
+	default:
 		return "", fmt.Errorf("several scopes configured, choose one with --scope: %s", strings.Join(scopes, ", "))
 	}
-	return scopes[0], nil
 }
 
-// newCLIProvider builds the configured backends for non-interactive
-// subcommands: no notification stores, and no PAT prompt.
-func newCLIProvider(cfg *config.Config) (*provider.CompositeProvider, error) {
+// newCLIProvider builds only the backend that serves scope, for
+// non-interactive subcommands: no notification stores, and no PAT prompt.
+// scope must come from resolveScope.
+func newCLIProvider(cfg *config.Config, scope string) (provider.Provider, error) {
 	store := config.NewKeyringStore()
-	var backends []provider.Provider
-	if cfg.HasAzure() {
+	if cfg.HasAzure() && slices.Contains(cfg.Projects, scope) {
 		pat, err := store.GetPAT()
 		if err != nil {
-			return nil, fmt.Errorf("Azure DevOps PAT not found: run 'azdo auth' or set AZDO_PAT: %w", err)
+			return nil, fmt.Errorf("Azure DevOps PAT not found: run 'azdo auth': %w", err)
 		}
 		mc, err := azdevops.NewMultiClient(cfg.Organization, cfg.Projects, pat, cfg.DisplayNames)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create Azure DevOps client: %w", err)
 		}
-		backends = append(backends, azdevops.NewAdapter(mc))
+		return azdevops.NewAdapter(mc), nil
 	}
-	if cfg.HasGitHub() {
-		token, err := store.GetGitHubToken()
-		if err != nil {
-			return nil, fmt.Errorf("GitHub token not found: run 'azdo auth' or set GITHUB_TOKEN: %w", err)
-		}
-		conv := github.LabelConvention{TypePrefix: cfg.GitHub.TypePrefix, PriorityPrefix: cfg.GitHub.PriorityPrefix}
-		mc, err := github.NewMultiClient(cfg.GitHub.Repos, token, conv, nil)
-		if err != nil {
-			return nil, fmt.Errorf("failed to create GitHub client: %w", err)
-		}
-		backends = append(backends, github.NewAdapter(mc))
+	token, err := store.GetGitHubToken()
+	if err != nil {
+		return nil, fmt.Errorf("GitHub token not found: run 'azdo auth' or set GITHUB_TOKEN: %w", err)
 	}
-	if len(backends) == 0 {
-		return nil, fmt.Errorf("no provider configured: run 'azdo' once to set up Azure DevOps or GitHub")
+	conv := github.LabelConvention{TypePrefix: cfg.GitHub.TypePrefix, PriorityPrefix: cfg.GitHub.PriorityPrefix}
+	mc, err := github.NewMultiClient(cfg.GitHub.Repos, token, conv, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create GitHub client: %w", err)
 	}
-	return provider.NewCompositeProvider(backends...), nil
+	return github.NewAdapter(mc), nil
 }
