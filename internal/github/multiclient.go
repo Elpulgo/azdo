@@ -83,6 +83,21 @@ func (mc *MultiClient) DisplayNameFor(scope string) string {
 	return scope
 }
 
+// GetWorkItem returns a single issue from the repo named by scope, mapped to
+// a neutral provider.WorkItem.
+func (mc *MultiClient) GetWorkItem(scope string, number int) (*provider.WorkItem, error) {
+	c := mc.ClientFor(scope)
+	if c == nil {
+		return nil, fmt.Errorf("no client for scope %q", scope)
+	}
+	issue, err := c.GetWorkItem(number)
+	if err != nil {
+		return nil, err
+	}
+	wi := MapWorkItem(issue, mc.conv, scope, mc.DisplayNameFor(scope))
+	return &wi, nil
+}
+
 // IsMultiProject returns true when more than one repo is configured.
 func (mc *MultiClient) IsMultiProject() bool { return len(mc.clients) > 1 }
 

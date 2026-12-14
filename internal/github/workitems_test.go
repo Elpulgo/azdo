@@ -706,3 +706,58 @@ func TestMapStateParam(t *testing.T) {
 		})
 	}
 }
+
+func TestClient_GetWorkItem(t *testing.T) {
+	var capturedPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		capturedPath = r.URL.Path
+		if strings.HasSuffix(r.URL.Path, "/6") {
+			w.Write([]byte(`{"number": 6, "pull_request": {"url": "x"}}`))
+			return
+		}
+		w.Write([]byte(`{"number": 5, "title": "T", "body": "B"}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("o", "r", "tok")
+	c.SetBaseURL(srv.URL)
+
+	issue, err := c.GetWorkItem(5)
+	if err != nil {
+		t.Fatalf("GetWorkItem() error = %v", err)
+	}
+	if capturedPath != "/repos/o/r/issues/5" {
+		t.Errorf("path = %q, want /repos/o/r/issues/5", capturedPath)
+	}
+	if issue.Number != 5 || issue.Body != "B" {
+		t.Errorf("got number=%d body=%q", issue.Number, issue.Body)
+	}
+	if _, err := c.GetWorkItem(6); err == nil {
+		t.Error("GetWorkItem() on a pull request: want error, got nil")
+	}
+}
+
+func TestMultiClient_GetWorkItem_MapsLabels(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"number": 5, "title": "T", "body": "B", "state": "open",
+			"labels": [{"name": "type:bug"}, {"name": "priority:1"}, {"name": "ui"}]}`))
+	}))
+	defer srv.Close()
+
+	mc, _ := NewMultiClient([]string{"owner/repo"}, "tok", DefaultLabelConvention(), nil)
+	mc.ClientFor("owner/repo").SetBaseURL(srv.URL)
+
+	wi, err := mc.GetWorkItem("owner/repo", 5)
+	if err != nil {
+		t.Fatalf("GetWorkItem() error = %v", err)
+	}
+	if wi.Identity.Scope != "owner/repo" || wi.Identity.ID != "5" || !wi.DescriptionMarkdown {
+		t.Errorf("unexpected mapping: %+v", wi)
+	}
+	if wi.Tags != "ui" {
+		t.Errorf("Tags = %q, want only the plain label %q", wi.Tags, "ui")
+	}
+	if _, err := mc.GetWorkItem("other/repo", 5); err == nil {
+		t.Error("unknown scope: want error, got nil")
+	}
+}

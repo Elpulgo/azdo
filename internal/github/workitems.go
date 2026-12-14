@@ -214,6 +214,20 @@ func (c *Client) UpdateWorkItemState(number int, state string) error {
 	return nil
 }
 
+// GetWorkItem returns a single issue by number. Pull requests are rejected,
+// because GitHub serves them from the issues endpoint too.
+func (c *Client) GetWorkItem(number int) (Issue, error) {
+	var issue Issue
+	path := fmt.Sprintf("/repos/%s/%s/issues/%d", c.owner, c.repo, number)
+	if err := c.getJSON(path, &issue); err != nil {
+		return Issue{}, fmt.Errorf("github: get work item: %w", err)
+	}
+	if issue.PullRequest != nil {
+		return Issue{}, fmt.Errorf("github: #%d is a pull request, not an issue", number)
+	}
+	return issue, nil
+}
+
 // GetWorkItemComments returns the comments for a given issue, in the order
 // returned by GitHub (chronological, oldest first).
 //

@@ -457,6 +457,15 @@ func (cp *CompositeProvider) GetWorkItemComments(scope string, id int) ([]WorkIt
 	return b.GetWorkItemComments(scope, id)
 }
 
+// GetWorkItem delegates to the backend registered for scope.
+func (cp *CompositeProvider) GetWorkItem(scope string, id int) (*WorkItem, error) {
+	b := cp.backendFor(scope)
+	if b == nil {
+		return nil, routeErr(scope)
+	}
+	return b.GetWorkItem(scope, id)
+}
+
 // AddWorkItemComment delegates to the backend registered for scope.
 func (cp *CompositeProvider) AddWorkItemComment(scope string, id int, text string) (*WorkItemComment, error) {
 	b := cp.backendFor(scope)

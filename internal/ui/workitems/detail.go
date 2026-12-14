@@ -569,7 +569,7 @@ func (m *DetailModel) updateViewportContent() {
 
 	// Description (with HTML stripped)
 	// Bugs use ReproSteps field; other types use Description
-	effectiveDesc := wiEffectiveDescription(wi)
+	effectiveDesc := wi.EffectiveDescription()
 	if effectiveDesc != "" {
 		sb.WriteString(m.styles.Label.Render("Description"))
 		sb.WriteString("\n")
@@ -724,15 +724,6 @@ func workItemNumericID(wi provider.WorkItem) int {
 		n = n*10 + int(ch-'0')
 	}
 	return n
-}
-
-// wiEffectiveDescription returns the appropriate description text for the work item.
-// Bugs use ReproSteps when available; all other types use Description.
-func wiEffectiveDescription(wi provider.WorkItem) string {
-	if wi.WorkItemType == "Bug" && wi.ReproSteps != "" {
-		return wi.ReproSteps
-	}
-	return wi.Description
 }
 
 // boldHTMLTags and italicHTMLTags match the emphasis tags markdownToHTML

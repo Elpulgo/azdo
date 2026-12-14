@@ -16,7 +16,8 @@ named `azdo` for historical reasons.)
 ```
 azdo/
 ├── cmd/azdo-tui/
-│   └── main.go                          # Entry point, CLI dispatch, bootstrap
+│   ├── main.go                          # Entry point, CLI dispatch, bootstrap
+│   └── export.go                        # `azdo ticket export`: non-interactive provider setup
 │
 ├── internal/
 │   ├── app/
@@ -155,6 +156,9 @@ azdo/
 │   ├── cli/
 │   │   └── cli.go                      # CLI argument parsing (no cobra)
 │   │
+│   ├── ticket/
+│   │   └── export.go                   # Work item → Markdown with YAML front matter (HTML converted)
+│   │
 │   ├── diff/
 │   │   └── diff.go                     # Diff parsing & formatting
 │   │
@@ -229,6 +233,7 @@ concrete `*azdevops.MultiClient` directly (see Decision 5 below).
 | `charmbracelet/bubbles` | Pre-built TUI components (textinput, viewport, etc.) |
 | `spf13/viper` | YAML config loading |
 | `zalando/go-keyring` | System keyring for PAT storage |
+| `JohannesKaufmann/html-to-markdown/v2` | Azure DevOps HTML descriptions → Markdown for `azdo ticket export` |
 
 No CLI framework (cobra/urfave) — uses lightweight custom CLI parsing in `internal/cli`.
 

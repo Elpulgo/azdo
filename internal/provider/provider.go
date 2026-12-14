@@ -82,6 +82,10 @@ type Provider interface {
 	// the current default behavior.
 	ListMyWorkItems(top int, opts ListOpts) ([]WorkItem, error)
 
+	// GetWorkItem returns a single work item by ID, including its description.
+	// scope is the project name used to route to the correct sub-client.
+	GetWorkItem(scope string, id int) (*WorkItem, error)
+
 	// GetWorkItemTypeStates returns the valid states for the given work item type.
 	// scope is the project name used to route to the correct sub-client.
 	GetWorkItemTypeStates(scope, workItemType string) ([]WorkItemTypeState, error)
