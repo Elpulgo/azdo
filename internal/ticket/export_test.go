@@ -32,7 +32,7 @@ title: 'Add uptime check: client portal'
 state: Active
 tags: [observability, monitoring]
 ---
-**Bold** text, <a href="#" data-vss-mention="version:2.0,abc">@Jane Doe</a>
+**Bold** text, <a data-vss-mention="version:2.0,abc" href="#">@Jane Doe</a>
 
 - one
 - two
