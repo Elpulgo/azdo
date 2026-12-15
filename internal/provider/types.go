@@ -96,6 +96,21 @@ type WorkItem struct {
 	Tags            string
 	StoryPoints     float64
 	URL             string
+	// Rev is the Azure DevOps revision number; zero for GitHub.
+	Rev int
+	// DescriptionMarkdown reports whether EffectiveDescription is Markdown.
+	// Azure stores HTML by default and reports the format only through
+	// Provider.GetWorkItem; list calls leave it false. GitHub is always Markdown.
+	DescriptionMarkdown bool
+}
+
+// EffectiveDescription returns ReproSteps for bugs that have them, otherwise
+// Description.
+func (wi WorkItem) EffectiveDescription() string {
+	if wi.WorkItemType == "Bug" && wi.ReproSteps != "" {
+		return wi.ReproSteps
+	}
+	return wi.Description
 }
 
 // PullRequest is the neutral representation of a pull request.

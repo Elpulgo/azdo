@@ -51,6 +51,8 @@ func run(args []string) error {
 		return runAuth()
 	case cli.ActionDemo:
 		return demo.Run(version, commit)
+	case cli.ActionTicketExport:
+		return runExport(args[3:])
 	default:
 		return runTUI()
 	}
@@ -73,6 +75,8 @@ Usage:
   azdo              Start the TUI application
   azdo auth         Set or update credentials for Azure DevOps (PAT) or GitHub
   azdo demo         Launch with mock data (for screenshots/demos)
+  azdo ticket export [--scope SCOPE] ID
+                    Print a work item as Markdown with YAML front matter
   azdo --help       Show this help message
   azdo --version    Show version information
 

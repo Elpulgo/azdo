@@ -4,11 +4,12 @@ package cli
 type Action int
 
 const (
-	ActionRun     Action = iota // Default: run the TUI
-	ActionAuth                  // azdo auth: re-set PAT
-	ActionHelp                  // azdo --help: show help
-	ActionVersion               // azdo --version: show version
-	ActionDemo                  // azdo demo: run with mock data
+	ActionRun          Action = iota // Default: run the TUI
+	ActionAuth                       // azdo auth: re-set PAT
+	ActionHelp                       // azdo --help: show help
+	ActionVersion                    // azdo --version: show version
+	ActionDemo                       // azdo demo: run with mock data
+	ActionTicketExport               // azdo ticket export: print a work item as Markdown
 )
 
 // String returns the string representation of an Action.
@@ -24,6 +25,8 @@ func (a Action) String() string {
 		return "version"
 	case ActionDemo:
 		return "demo"
+	case ActionTicketExport:
+		return "ticket export"
 	default:
 		return "unknown"
 	}
@@ -44,6 +47,14 @@ func ParseArgs(args []string) Action {
 		return ActionVersion
 	case "demo":
 		return ActionDemo
+	case "ticket":
+		if len(args) > 2 {
+			switch args[2] {
+			case "export":
+				return ActionTicketExport
+			}
+		}
+		return ActionHelp
 	default:
 		return ActionRun
 	}

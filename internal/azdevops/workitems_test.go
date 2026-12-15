@@ -2,6 +2,7 @@ package azdevops
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -1167,5 +1168,85 @@ func TestClient_ListRecentlyAssignedWorkItems_NegativeLookbackDays_ClampsToZero(
 	}
 	if !strings.Contains(capturedBody, "@Today-0") {
 		t.Errorf("negative lookbackDays must clamp to 0, got query body: %s", capturedBody)
+	}
+}
+
+func TestClient_GetWorkItem(t *testing.T) {
+	var capturedPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		capturedPath = r.URL.Path
+		w.Write([]byte(`{
+			"id": 42,
+			"rev": 7,
+			"multilineFieldsFormat": {"Microsoft.VSTS.TCM.ReproSteps": "markdown"},
+			"fields": {"System.WorkItemType": "Bug", "System.Description": "<p>d</p>", "Microsoft.VSTS.TCM.ReproSteps": "steps"}
+		}`))
+	}))
+	defer server.Close()
+
+	wi, err := newTestClient(server.URL).GetWorkItem(42)
+	if err != nil {
+		t.Fatalf("GetWorkItem() error = %v", err)
+	}
+	if capturedPath != "/test-org/test-project/_apis/wit/workitems/42" {
+		t.Errorf("path = %q", capturedPath)
+	}
+	if wi.ID != 42 || wi.Rev != 7 {
+		t.Errorf("got id=%d rev=%d, want 42 and 7", wi.ID, wi.Rev)
+	}
+	if !wi.EffectiveDescriptionIsMarkdown() {
+		t.Error("EffectiveDescriptionIsMarkdown() = false, want true for Markdown repro steps")
+	}
+}
+
+func TestWorkItem_EffectiveDescriptionIsMarkdown(t *testing.T) {
+	cases := []struct {
+		name string
+		wi   WorkItem
+		want bool
+	}{
+		{"html description", WorkItem{MultilineFieldsFormat: map[string]string{"System.Description": "html"}}, false},
+		{"no format info", WorkItem{}, false},
+		{"markdown description, any case", WorkItem{MultilineFieldsFormat: map[string]string{"System.Description": "Markdown"}}, true},
+		{"bug reads repro steps format",
+			WorkItem{Fields: WorkItemFields{WorkItemType: "Bug", ReproSteps: "s"},
+				MultilineFieldsFormat: map[string]string{"System.Description": "markdown", "Microsoft.VSTS.TCM.ReproSteps": "html"}}, false},
+		{"bug without repro steps reads description format",
+			WorkItem{Fields: WorkItemFields{WorkItemType: "Bug"},
+				MultilineFieldsFormat: map[string]string{"System.Description": "markdown"}}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.wi.EffectiveDescriptionIsMarkdown(); got != tc.want {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAdapter_GetWorkItem(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		project := "alpha"
+		if strings.HasSuffix(r.URL.Path, "/99") {
+			project = "beta"
+		}
+		fmt.Fprintf(w, `{"id": 1, "rev": 3, "multilineFieldsFormat": {"System.Description": "markdown"},
+			"fields": {"System.TeamProject": %q, "System.Title": "T", "System.Description": "*md*"}}`, project)
+	}))
+	defer server.Close()
+	a := NewAdapter(newMultiClientWithServers(t, map[string]*httptest.Server{"alpha": server}))
+
+	wi, err := a.GetWorkItem("alpha", 1)
+	if err != nil {
+		t.Fatalf("GetWorkItem() error = %v", err)
+	}
+	if wi.Identity.Scope != "alpha" || wi.Identity.ID != "1" || wi.Rev != 3 || wi.Title != "T" || !wi.DescriptionMarkdown {
+		t.Errorf("unexpected mapping: %+v", wi)
+	}
+	if _, err := a.GetWorkItem("alpha", 99); err == nil || !strings.Contains(err.Error(), `belongs to project "beta"`) {
+		t.Errorf("item from another project: want project error, got %v", err)
+	}
+	if _, err := a.GetWorkItem("gamma", 1); err == nil {
+		t.Error("unknown scope: want error, got nil")
 	}
 }

@@ -24,12 +24,15 @@ type WorkItemTypeStatesResponse struct {
 
 // WorkItem represents a work item in Azure DevOps
 type WorkItem struct {
-	ID          int            `json:"id"`
-	Rev         int            `json:"rev"`
-	Fields      WorkItemFields `json:"fields"`
-	URL         string         `json:"url"`
-	ProjectName        string         `json:"-"` // Set by MultiClient, not from API
-	ProjectDisplayName string         `json:"-"` // Set by MultiClient, display name for UI
+	ID     int            `json:"id"`
+	Rev    int            `json:"rev"`
+	Fields WorkItemFields `json:"fields"`
+	URL    string         `json:"url"`
+	// MultilineFieldsFormat maps a field reference name to "html" or "markdown".
+	// Only the single-item endpoint (GetWorkItem) fills it reliably.
+	MultilineFieldsFormat map[string]string `json:"multilineFieldsFormat"`
+	ProjectName           string            `json:"-"` // Set by MultiClient, not from API
+	ProjectDisplayName    string            `json:"-"` // Set by MultiClient, display name for UI
 }
 
 // WorkItemFields represents the fields of a work item
@@ -44,6 +47,7 @@ type WorkItemFields struct {
 	Description   string    `json:"System.Description"`
 	ReproSteps    string    `json:"Microsoft.VSTS.TCM.ReproSteps"`
 	Tags          string    `json:"System.Tags"`
+	TeamProject   string    `json:"System.TeamProject"`
 
 	StoryPoints     float64   `json:"Microsoft.VSTS.Scheduling.StoryPoints"`
 	StateChangeDate time.Time `json:"Microsoft.VSTS.Common.StateChangeDate"`
@@ -97,6 +101,21 @@ func (wi *WorkItem) EffectiveDescription() string {
 		return wi.Fields.ReproSteps
 	}
 	return wi.Fields.Description
+}
+
+// EffectiveDescriptionField returns the reference name of the field that
+// EffectiveDescription reads.
+func (wi *WorkItem) EffectiveDescriptionField() string {
+	if wi.Fields.WorkItemType == "Bug" && wi.Fields.ReproSteps != "" {
+		return "Microsoft.VSTS.TCM.ReproSteps"
+	}
+	return "System.Description"
+}
+
+// EffectiveDescriptionIsMarkdown reports whether the field returned by
+// EffectiveDescription is stored as Markdown instead of HTML.
+func (wi *WorkItem) EffectiveDescriptionIsMarkdown() bool {
+	return strings.EqualFold(wi.MultilineFieldsFormat[wi.EffectiveDescriptionField()], "markdown")
 }
 
 // TagList returns the tags as a trimmed slice, split on semicolons.
@@ -219,6 +238,20 @@ func (c *Client) GetWorkItems(ids []int) ([]WorkItem, error) {
 	}
 
 	return response.Value, nil
+}
+
+// GetWorkItem retrieves a single work item with all its fields and the
+// storage format of its multiline fields.
+func (c *Client) GetWorkItem(id int) (*WorkItem, error) {
+	body, err := c.get(fmt.Sprintf("/wit/workitems/%d?api-version=7.1", id))
+	if err != nil {
+		return nil, fmt.Errorf("failed to get work item %d: %w", id, err)
+	}
+	var wi WorkItem
+	if err := json.Unmarshal(body, &wi); err != nil {
+		return nil, fmt.Errorf("failed to parse Azure DevOps API response for work item %d: %w", id, err)
+	}
+	return &wi, nil
 }
 
 // ListWorkItems retrieves work items assigned to the current user

@@ -75,8 +75,9 @@ func MapWorkItem(issue Issue, conv LabelConvention, scope, scopeDisplay string) 
 		ReproSteps: "",
 		Tags:       tags,
 		// StoryPoints has no GitHub equivalent; left zero.
-		StoryPoints: 0,
-		URL:         issue.HTMLURL,
+		StoryPoints:         0,
+		URL:                 issue.HTMLURL,
+		DescriptionMarkdown: true,
 	}
 }
 

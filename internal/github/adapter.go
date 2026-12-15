@@ -396,6 +396,15 @@ func (a *Adapter) ListMyWorkItems(top int, opts provider.ListOpts) ([]provider.W
 // Work-item detail / mutation surface
 // --------------------------------------------------------------------------
 
+// GetWorkItem returns a single issue by number. scope routes to the correct
+// per-repo Client.
+func (a *Adapter) GetWorkItem(scope string, id int) (*provider.WorkItem, error) {
+	if a.mc == nil {
+		return nil, fmt.Errorf("no client configured")
+	}
+	return a.mc.GetWorkItem(scope, id)
+}
+
 // GetWorkItemTypeStates returns the valid states for the given work item type.
 // GitHub issues support exactly two states (open, closed); the Client returns
 // them as neutral provider.WorkItemTypeState values directly.

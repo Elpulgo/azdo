@@ -161,6 +161,7 @@ Mix freely: configure Azure, GitHub, or both, and both halves merge into the sam
 - Filter to show only your assigned items
 - Filter by tag (`T` key)
 - Filter by state (`s` key)
+- Export a work item as Markdown for editing outside azdo (`azdo ticket export`, see [Work Item Export](#work-item-export))
 
 ### Pipeline Dashboard
 - View recent pipeline runs in a sortable table
@@ -231,12 +232,36 @@ azdo demo
 # Set or update credentials (prompts for the backend: Azure PAT or GitHub token)
 azdo auth
 
+# Print a work item as Markdown (see Work Item Export below)
+azdo ticket export --scope "My Project" 1234 > 1234.md
+
 # Show version
 azdo --version
 
 # Show help
 azdo --help
 ```
+
+### Work Item Export
+
+`azdo ticket export [--scope SCOPE] ID` prints one work item to stdout as Markdown with YAML front matter.
+`SCOPE` is the Azure DevOps project or the GitHub `owner/repo`; you can omit `--scope` when only one is configured.
+
+```markdown
+---
+scope: My Project
+id: 1234
+rev: 7
+title: Add uptime check for the client portal
+state: Active
+tags: [observability, monitoring]
+---
+Description as Markdown.
+```
+
+- `rev` (Azure DevOps) or `updated_at` (GitHub) records the version of the work item at export time.
+- For bugs with Repro Steps, the body holds the Repro Steps instead of the description.
+- Azure DevOps stores descriptions as HTML by default, so the export converts them to Markdown. Text colors, table column alignment and images inside code blocks are lost, and two directly adjacent lists become one. Mentions are kept as inline HTML. Descriptions already stored as Markdown, and all GitHub issue bodies, are exported unchanged.
 
 ## Configuration
 

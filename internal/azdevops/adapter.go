@@ -2,6 +2,7 @@ package azdevops
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -450,6 +451,29 @@ func (a *Adapter) RemoveWorkItemTag(scope string, id int, tag string) error {
 		return fmt.Errorf("no client for scope %q", scope)
 	}
 	return c.RemoveWorkItemTag(id, tag)
+}
+
+// GetWorkItem returns a single work item by ID.
+// scope routes to the correct project sub-client.
+func (a *Adapter) GetWorkItem(scope string, id int) (*provider.WorkItem, error) {
+	if a.mc == nil {
+		return nil, fmt.Errorf("no client configured")
+	}
+	c := a.mc.ClientFor(scope)
+	if c == nil {
+		return nil, fmt.Errorf("no client for scope %q", scope)
+	}
+	wire, err := c.GetWorkItem(id)
+	if err != nil {
+		return nil, err
+	}
+	// Work item IDs are unique per organization, so a project-scoped URL can
+	// still return an item from another project.
+	if wire.Fields.TeamProject != "" && !strings.EqualFold(wire.Fields.TeamProject, scope) {
+		return nil, fmt.Errorf("work item %d belongs to project %q, not %q", id, wire.Fields.TeamProject, scope)
+	}
+	wi := MapWorkItem(*wire, scope, a.mc.DisplayNameFor(scope))
+	return &wi, nil
 }
 
 // GetWorkItemComments returns discussion comments for the given work item,

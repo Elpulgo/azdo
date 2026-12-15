@@ -67,6 +67,9 @@ func (s stubProvider) GetWorkItemTypeStates(scope, workItemType string) ([]provi
 func (s stubProvider) UpdateWorkItemState(scope string, id int, state string) error { return nil }
 func (s stubProvider) AddWorkItemTag(scope string, id int, tag string) error        { return nil }
 func (s stubProvider) RemoveWorkItemTag(scope string, id int, tag string) error     { return nil }
+func (s stubProvider) GetWorkItem(scope string, id int) (*provider.WorkItem, error) {
+	return nil, nil
+}
 func (s stubProvider) GetWorkItemComments(scope string, id int) ([]provider.WorkItemComment, error) {
 	return nil, nil
 }
@@ -107,4 +110,21 @@ var _ provider.Provider = stubProvider{}
 // The real gate is the compile-time var _ assertion above.
 func TestProviderInterfaceExists(t *testing.T) {
 	t.Log("provider.Provider interface compiles and stubProvider satisfies it")
+}
+
+func TestWorkItem_EffectiveDescription(t *testing.T) {
+	cases := []struct {
+		name string
+		wi   provider.WorkItem
+		want string
+	}{
+		{"story uses description", provider.WorkItem{WorkItemType: "User Story", Description: "d", ReproSteps: "r"}, "d"},
+		{"bug uses repro steps", provider.WorkItem{WorkItemType: "Bug", Description: "d", ReproSteps: "r"}, "r"},
+		{"bug without repro steps falls back", provider.WorkItem{WorkItemType: "Bug", Description: "d"}, "d"},
+	}
+	for _, tc := range cases {
+		if got := tc.wi.EffectiveDescription(); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
 }
