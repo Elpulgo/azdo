@@ -54,21 +54,32 @@ func Export(wi provider.WorkItem) (string, error) {
 		return "", err
 	}
 
-	desc := wi.EffectiveDescription()
-	if !wi.DescriptionMarkdown {
-		if desc, err = htmlToMarkdown(desc); err != nil {
-			return "", fmt.Errorf("convert description: %w", err)
-		}
+	desc, err := descriptionMarkdown(wi)
+	if err != nil {
+		return "", err
 	}
 
 	var sb strings.Builder
 	sb.WriteString("---\n")
 	sb.Write(header)
 	sb.WriteString("---\n")
-	if desc = strings.TrimSpace(desc); desc != "" {
+	if desc != "" {
 		sb.WriteString(desc + "\n")
 	}
 	return sb.String(), nil
+}
+
+// descriptionMarkdown returns the description (Repro Steps for bugs that use
+// it) as trimmed Markdown.
+func descriptionMarkdown(wi provider.WorkItem) (string, error) {
+	desc := wi.EffectiveDescription()
+	if !wi.DescriptionMarkdown {
+		var err error
+		if desc, err = htmlToMarkdown(desc); err != nil {
+			return "", fmt.Errorf("convert description: %w", err)
+		}
+	}
+	return strings.TrimSpace(desc), nil
 }
 
 // splitTags splits the "; "-separated tag string both backends use.

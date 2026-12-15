@@ -476,6 +476,34 @@ func (a *Adapter) GetWorkItem(scope string, id int) (*provider.WorkItem, error) 
 	return &wi, nil
 }
 
+// UpdateWorkItem changes the title and/or description of a work item. The
+// description goes to Repro Steps for bugs that use it, as in GetWorkItem.
+// scope routes to the correct project sub-client.
+func (a *Adapter) UpdateWorkItem(scope string, id int, u provider.WorkItemUpdate) error {
+	if a.mc == nil {
+		return fmt.Errorf("no client configured")
+	}
+	c := a.mc.ClientFor(scope)
+	if c == nil {
+		return fmt.Errorf("no client for scope %q", scope)
+	}
+	fields := map[string]string{}
+	if u.Title != nil {
+		fields["System.Title"] = *u.Title
+	}
+	if u.Description != nil {
+		wire, err := c.GetWorkItem(id)
+		if err != nil {
+			return err
+		}
+		fields[wire.EffectiveDescriptionField()] = *u.Description
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	return c.UpdateWorkItemFields(id, u.Rev, fields)
+}
+
 // GetWorkItemComments returns discussion comments for the given work item,
 // ordered newest first. scope routes to the correct project sub-client.
 func (a *Adapter) GetWorkItemComments(scope string, id int) ([]provider.WorkItemComment, error) {

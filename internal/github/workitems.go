@@ -228,6 +228,22 @@ func (c *Client) GetWorkItem(number int) (Issue, error) {
 	return issue, nil
 }
 
+// updateIssueBody is the JSON body for PATCH /repos/{owner}/{repo}/issues/{number}
+// when changing title and/or body; nil fields are omitted.
+type updateIssueBody struct {
+	Title *string `json:"title,omitempty"`
+	Body  *string `json:"body,omitempty"`
+}
+
+// UpdateWorkItem changes the title and/or body of an issue.
+func (c *Client) UpdateWorkItem(number int, title, body *string) error {
+	path := fmt.Sprintf("/repos/%s/%s/issues/%d", c.owner, c.repo, number)
+	if err := c.doJSON("PATCH", path, updateIssueBody{Title: title, Body: body}, nil); err != nil {
+		return fmt.Errorf("github: update work item: %w", err)
+	}
+	return nil
+}
+
 // GetWorkItemComments returns the comments for a given issue, in the order
 // returned by GitHub (chronological, oldest first).
 //
