@@ -162,7 +162,7 @@ func TestExport_FrontMatterRoundTripsThroughYAML(t *testing.T) {
 		if err := yaml.Unmarshal([]byte(parts[1]), &fm); err != nil {
 			t.Fatalf("title %q: invalid YAML: %v\n%s", title, err, got)
 		}
-		want := frontMatter{Scope: "P: x", ID: 9, Rev: 2, Title: title, State: "To Do", Tags: []string{"a b", "c:d"}}
+		want := frontMatter{Scope: "P: x", ID: 9, Rev: 2, Title: title, State: "To Do", Tags: &[]string{"a b", "c:d"}}
 		if !reflect.DeepEqual(fm, want) {
 			t.Errorf("title %q: got %+v, want %+v", title, fm, want)
 		}

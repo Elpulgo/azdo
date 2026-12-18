@@ -1,6 +1,7 @@
 package azdevops
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -482,6 +483,39 @@ func (c *Client) UpdateWorkItemState(id int, state string) error {
 		return fmt.Errorf("failed to update work item state: %w", err)
 	}
 
+	return nil
+}
+
+// UpdateWorkItemFields sets the given fields (reference name to value) in one
+// JSON Patch request. When rev is non-zero, the patch starts with a test
+// operation on /rev, so Azure DevOps rejects it if the work item has changed
+// since that revision.
+func (c *Client) UpdateWorkItemFields(id, rev int, fields map[string]string) error {
+	type op struct {
+		Op    string `json:"op"`
+		Path  string `json:"path"`
+		Value any    `json:"value"`
+	}
+	var ops []op
+	if rev != 0 {
+		ops = append(ops, op{Op: "test", Path: "/rev", Value: rev})
+	}
+	names := make([]string, 0, len(fields))
+	for name := range fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		ops = append(ops, op{Op: "add", Path: "/fields/" + name, Value: fields[name]})
+	}
+	payload, err := json.Marshal(ops)
+	if err != nil {
+		return err
+	}
+	path := fmt.Sprintf("/wit/workitems/%d?api-version=7.1", id)
+	if _, err := c.doRequestWithContentType("PATCH", path, bytes.NewReader(payload), "application/json-patch+json"); err != nil {
+		return fmt.Errorf("failed to update work item %d: %w", id, err)
+	}
 	return nil
 }
 

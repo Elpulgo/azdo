@@ -115,6 +115,10 @@ func (f *fakeBackend) GetWorkItem(scope string, _ int) (*provider.WorkItem, erro
 	f.lastRouteScope = scope
 	return nil, nil
 }
+func (f *fakeBackend) UpdateWorkItem(scope string, _ int, _ provider.WorkItemUpdate) error {
+	f.lastRouteScope = scope
+	return nil
+}
 func (f *fakeBackend) GetWorkItemComments(scope string, _ int) ([]provider.WorkItemComment, error) {
 	f.lastRouteScope = scope
 	return nil, nil
@@ -719,6 +723,7 @@ func TestCompositeProvider_RoutingAllMethods(t *testing.T) {
 		{"AddWorkItemTag", func() { _ = cp.AddWorkItemTag("X", 1, "tag") }},
 		{"RemoveWorkItemTag", func() { _ = cp.RemoveWorkItemTag("X", 1, "tag") }},
 		{"GetWorkItem", func() { _, _ = cp.GetWorkItem("X", 1) }},
+		{"UpdateWorkItem", func() { _ = cp.UpdateWorkItem("X", 1, provider.WorkItemUpdate{}) }},
 		{"GetWorkItemComments", func() { _, _ = cp.GetWorkItemComments("X", 1) }},
 		{"AddWorkItemComment", func() { _, _ = cp.AddWorkItemComment("X", 1, "t") }},
 		{"GetBuildTimeline", func() { _, _ = cp.GetBuildTimeline("X", 1) }},

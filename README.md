@@ -235,6 +235,9 @@ azdo auth
 # Print a work item as Markdown (see Work Item Export below)
 azdo ticket export --scope "My Project" 1234 > 1234.md
 
+# Update the work item from the edited file (see Work Item Import below)
+azdo ticket import 1234.md
+
 # Show version
 azdo --version
 
@@ -262,6 +265,15 @@ Description as Markdown.
 - `rev` (Azure DevOps) or `updated_at` (GitHub) records the version of the work item at export time.
 - For bugs with Repro Steps, the body holds the Repro Steps instead of the description.
 - Azure DevOps stores descriptions as HTML by default, so the export converts them to Markdown. Text colors, table column alignment and images inside code blocks are lost, and two directly adjacent lists become one. Mentions are kept as inline HTML. Descriptions already stored as Markdown, and all GitHub issue bodies, are exported unchanged.
+
+### Work Item Import
+
+`azdo ticket import FILE` updates the work item named in a file written by `azdo ticket export`.
+
+- Only fields that differ from the server are sent: title, state, tags and the description. An unchanged description keeps its original HTML.
+- The import fails without changes if `rev` or `updated_at` no longer matches the server; export the work item again in that case.
+- A missing `state` or `tags` key, or an empty body, leaves that field unchanged; `tags: []` removes all tags. An unknown state or an invalid tag is rejected before anything is written.
+- An edited description is converted back to HTML, with the same losses as the export.
 
 ## Configuration
 

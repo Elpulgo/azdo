@@ -70,6 +70,9 @@ func (s stubProvider) RemoveWorkItemTag(scope string, id int, tag string) error 
 func (s stubProvider) GetWorkItem(scope string, id int) (*provider.WorkItem, error) {
 	return nil, nil
 }
+func (s stubProvider) UpdateWorkItem(scope string, id int, u provider.WorkItemUpdate) error {
+	return nil
+}
 func (s stubProvider) GetWorkItemComments(scope string, id int) ([]provider.WorkItemComment, error) {
 	return nil, nil
 }

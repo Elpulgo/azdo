@@ -20,6 +20,7 @@ func TestParseArgs(t *testing.T) {
 		{"ticket export subcommand", []string{"azdo", "ticket", "export", "1"}, ActionTicketExport},
 		{"ticket without subcommand shows help", []string{"azdo", "ticket"}, ActionHelp},
 		{"unknown ticket subcommand shows help", []string{"azdo", "ticket", "foo"}, ActionHelp},
+		{"ticket import subcommand", []string{"azdo", "ticket", "import", "f.md"}, ActionTicketImport},
 		{"unknown arg defaults to run", []string{"azdo", "foo"}, ActionRun},
 		{"extra args after auth ignored", []string{"azdo", "auth", "extra"}, ActionAuth},
 		{"empty args defaults to run", []string{}, ActionRun},
@@ -46,6 +47,7 @@ func TestActionString(t *testing.T) {
 		{ActionVersion, "version"},
 		{ActionDemo, "demo"},
 		{ActionTicketExport, "ticket export"},
+		{ActionTicketImport, "ticket import"},
 		{Action(99), "unknown"},
 	}
 

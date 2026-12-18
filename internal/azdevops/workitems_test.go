@@ -1199,6 +1199,34 @@ func TestClient_GetWorkItem(t *testing.T) {
 	}
 }
 
+func TestClient_UpdateWorkItemFields(t *testing.T) {
+	var method, contentType, body string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, contentType = r.Method, r.Header.Get("Content-Type")
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+
+	err := newTestClient(server.URL).UpdateWorkItemFields(42, 7, map[string]string{
+		"System.Title":       "T",
+		"System.Description": "D",
+	})
+	if err != nil {
+		t.Fatalf("UpdateWorkItemFields() error = %v", err)
+	}
+	if method != "PATCH" || contentType != "application/json-patch+json" {
+		t.Errorf("got %s with %q", method, contentType)
+	}
+	want := `[{"op":"test","path":"/rev","value":7},` +
+		`{"op":"add","path":"/fields/System.Description","value":"D"},` +
+		`{"op":"add","path":"/fields/System.Title","value":"T"}]`
+	if body != want {
+		t.Errorf("body = %s\nwant %s", body, want)
+	}
+}
+
 func TestWorkItem_EffectiveDescriptionIsMarkdown(t *testing.T) {
 	cases := []struct {
 		name string
