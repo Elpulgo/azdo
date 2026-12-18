@@ -16,7 +16,9 @@ import (
 // Import applies a file written by Export to the work item it names and
 // returns the names of the changed fields. Only fields that differ from the
 // server are sent, so an unchanged description keeps its original HTML.
-// It fails if the work item changed on the server since the export.
+// A missing state or tags key, or an empty body, leaves that field unchanged.
+// It fails if the work item changed on the server since the export, and
+// checks state and tags before the first write.
 func Import(p provider.Provider, content []byte) ([]string, error) {
 	fm, body, err := parse(content)
 	if err != nil {
@@ -36,6 +38,21 @@ func Import(p provider.Provider, content []byte) ([]string, error) {
 			fm.ID, wi.Rev, fm.Rev)
 	}
 
+	// Validate everything that can fail before the first write, so a
+	// rejected import leaves the work item untouched.
+	stateChanged := fm.State != "" && fm.State != wi.State
+	if stateChanged {
+		if err := checkState(p, fm.Scope, wi.WorkItemType, fm.State); err != nil {
+			return nil, err
+		}
+	}
+	var add, remove []string
+	if fm.Tags != nil {
+		if add, remove, err = tagChanges(wi.Tags, *fm.Tags, wi.Identity.Kind); err != nil {
+			return nil, err
+		}
+	}
+
 	var changed []string
 	u := provider.WorkItemUpdate{Rev: wi.Rev}
 	if fm.Title != wi.Title {
@@ -46,7 +63,7 @@ func Import(p provider.Provider, content []byte) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if body != current {
+	if body != "" && body != current {
 		desc := body
 		if !wi.DescriptionMarkdown {
 			if desc, err = markdownToHTML(body); err != nil {
@@ -62,18 +79,41 @@ func Import(p provider.Provider, content []byte) ([]string, error) {
 		}
 	}
 
-	if fm.State != wi.State {
+	if stateChanged {
 		if err := p.UpdateWorkItemState(fm.Scope, fm.ID, fm.State); err != nil {
 			return changed, err
 		}
 		changed = append(changed, "state")
 	}
 
-	tagsChanged, err := syncTags(p, *wi, fm)
-	if tagsChanged {
+	for _, t := range add {
+		if err := p.AddWorkItemTag(fm.Scope, fm.ID, t); err != nil {
+			return changed, err
+		}
+	}
+	for _, t := range remove {
+		if err := p.RemoveWorkItemTag(fm.Scope, fm.ID, t); err != nil {
+			return changed, err
+		}
+	}
+	if len(add)+len(remove) > 0 {
 		changed = append(changed, "tags")
 	}
-	return changed, err
+	return changed, nil
+}
+
+// checkState fails unless state is valid for the work item type.
+func checkState(p provider.Provider, scope, workItemType, state string) error {
+	states, err := p.GetWorkItemTypeStates(scope, workItemType)
+	if err != nil {
+		return err
+	}
+	for _, s := range states {
+		if strings.EqualFold(s.Name, state) {
+			return nil
+		}
+	}
+	return fmt.Errorf("state %q is not valid for %s", state, workItemType)
 }
 
 // Scope returns the scope named in the front matter of content, so callers
@@ -114,39 +154,32 @@ func parse(content []byte) (frontMatter, string, error) {
 	return fm, strings.TrimSpace(strings.Join(lines[end+1:], "\n")), nil
 }
 
-// syncTags adds and removes tags (compared case-insensitively) so that the
-// work item has the tags listed in fm.
-func syncTags(p provider.Provider, wi provider.WorkItem, fm frontMatter) (bool, error) {
-	have := map[string]bool{}
-	for _, t := range splitTags(wi.Tags) {
-		have[strings.ToLower(t)] = true
+// tagChanges returns the tags to add (normalized) and remove so that the
+// work item's "; "-separated tags have becomes want. Tags are compared
+// case-insensitively.
+func tagChanges(have string, want []string, kind provider.Kind) (add, remove []string, err error) {
+	haveSet := map[string]bool{}
+	for _, t := range splitTags(have) {
+		haveSet[strings.ToLower(t)] = true
 	}
-	want := map[string]bool{}
-	changed := false
-	for _, t := range fm.Tags {
-		want[strings.ToLower(t)] = true
-		if have[strings.ToLower(t)] {
+	wantSet := map[string]bool{}
+	for _, t := range want {
+		wantSet[strings.ToLower(t)] = true
+		if haveSet[strings.ToLower(t)] {
 			continue
 		}
-		tag, err := provider.NormalizeTag(t, wi.Identity.Kind)
+		tag, err := provider.NormalizeTag(t, kind)
 		if err != nil {
-			return changed, err
+			return nil, nil, err
 		}
-		if err := p.AddWorkItemTag(fm.Scope, fm.ID, tag); err != nil {
-			return changed, err
-		}
-		changed = true
+		add = append(add, tag)
 	}
-	for _, t := range splitTags(wi.Tags) {
-		if want[strings.ToLower(t)] {
-			continue
+	for _, t := range splitTags(have) {
+		if !wantSet[strings.ToLower(t)] {
+			remove = append(remove, t)
 		}
-		if err := p.RemoveWorkItemTag(fm.Scope, fm.ID, t); err != nil {
-			return changed, err
-		}
-		changed = true
 	}
-	return changed, nil
+	return add, remove, nil
 }
 
 // md renders Markdown to HTML. Raw HTML passes through so that mentions kept

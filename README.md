@@ -272,6 +272,7 @@ Description as Markdown.
 
 - Only fields that differ from the server are sent: title, state, tags and the description. An unchanged description keeps its original HTML.
 - The import fails without changes if `rev` or `updated_at` no longer matches the server; export the work item again in that case.
+- A missing `state` or `tags` key, or an empty body, leaves that field unchanged; `tags: []` removes all tags. An unknown state or an invalid tag is rejected before anything is written.
 - An edited description is converted back to HTML, with the same losses as the export.
 
 ## Configuration

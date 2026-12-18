@@ -31,6 +31,9 @@ func (f *fakeProvider) UpdateWorkItemState(_ string, _ int, s string) error {
 	f.state = s
 	return nil
 }
+func (f *fakeProvider) GetWorkItemTypeStates(string, string) ([]provider.WorkItemTypeState, error) {
+	return []provider.WorkItemTypeState{{Name: "New"}, {Name: "Active"}, {Name: "Closed"}}, nil
+}
 func (f *fakeProvider) AddWorkItemTag(_ string, _ int, t string) error {
 	f.added = append(f.added, t)
 	return nil
@@ -145,5 +148,70 @@ func TestScope(t *testing.T) {
 	}
 	if _, err := Scope([]byte("no front matter")); err == nil {
 		t.Error("want error without front matter, got nil")
+	}
+}
+
+// wrote reports whether Import sent any write request.
+func (f *fakeProvider) wrote() bool {
+	return f.update != nil || f.state != "" || f.added != nil || f.remove != nil
+}
+
+// A file with only the identifying keys and a new title must not clear the
+// description, the state or the tags.
+func TestImport_PartialFileChangesOnlyTitle(t *testing.T) {
+	f := &fakeProvider{wi: azureItem()}
+	content := "---\nscope: P\nid: 7\nrev: 3\ntitle: New title\n---\n"
+	changed, err := Import(f, []byte(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(changed, []string{"title"}) {
+		t.Errorf("changed = %v, want [title]", changed)
+	}
+	if f.update == nil || f.update.Description != nil || f.state != "" || f.added != nil || f.remove != nil {
+		t.Errorf("want only a title update, got update=%+v state=%q added=%v removed=%v", f.update, f.state, f.added, f.remove)
+	}
+}
+
+func TestImport_EmptyTagListRemovesAllTags(t *testing.T) {
+	f := &fakeProvider{wi: azureItem()}
+	content := "---\nscope: P\nid: 7\nrev: 3\ntitle: Title\ntags: []\n---\n"
+	changed, err := Import(f, []byte(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(changed, []string{"tags"}) || !reflect.DeepEqual(f.remove, []string{"a", "b"}) || f.added != nil {
+		t.Errorf("changed=%v removed=%v added=%v, want both tags removed", changed, f.remove, f.added)
+	}
+}
+
+// Invalid input must be rejected before the first write, so the work item is
+// never left half-updated.
+func TestImport_InvalidInputWritesNothing(t *testing.T) {
+	cases := map[string]string{
+		"unknown state": "---\nscope: P\nid: 7\nrev: 3\ntitle: New title\nstate: Doing\n---\nnew body\n",
+		"invalid tag":   "---\nscope: P\nid: 7\nrev: 3\ntitle: New title\ntags: [\"bad;tag\"]\n---\nnew body\n",
+	}
+	for name, content := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := &fakeProvider{wi: azureItem()}
+			if _, err := Import(f, []byte(content)); err == nil {
+				t.Fatal("want error, got nil")
+			}
+			if f.wrote() {
+				t.Errorf("nothing may be written, got update=%+v state=%q added=%v removed=%v", f.update, f.state, f.added, f.remove)
+			}
+		})
+	}
+}
+
+func TestImport_StateIsComparedCaseInsensitively(t *testing.T) {
+	f := &fakeProvider{wi: azureItem()}
+	content := "---\nscope: P\nid: 7\nrev: 3\ntitle: Title\nstate: active\n---\n"
+	if _, err := Import(f, []byte(content)); err != nil {
+		t.Fatal(err)
+	}
+	if f.state != "active" {
+		t.Errorf("state = %q, want the value from the file", f.state)
 	}
 }
