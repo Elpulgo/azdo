@@ -11,6 +11,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.11.6
 	github.com/muesli/termenv v0.16.0
 	github.com/spf13/viper v1.19.0
+	github.com/yuin/goldmark v1.8.7
 	github.com/zalando/go-keyring v0.2.6
 	golang.org/x/net v0.55.0
 	gopkg.in/yaml.v3 v3.0.1

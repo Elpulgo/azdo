@@ -86,6 +86,10 @@ type Provider interface {
 	// scope is the project name used to route to the correct sub-client.
 	GetWorkItem(scope string, id int) (*WorkItem, error)
 
+	// UpdateWorkItem changes the title and/or description of a work item.
+	// scope is the project name used to route to the correct sub-client.
+	UpdateWorkItem(scope string, id int, u WorkItemUpdate) error
+
 	// GetWorkItemTypeStates returns the valid states for the given work item type.
 	// scope is the project name used to route to the correct sub-client.
 	GetWorkItemTypeStates(scope, workItemType string) ([]WorkItemTypeState, error)

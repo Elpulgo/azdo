@@ -113,6 +113,17 @@ func (wi WorkItem) EffectiveDescription() string {
 	return wi.Description
 }
 
+// WorkItemUpdate holds the fields to change on a work item; nil fields stay
+// unchanged. Description is in the storage format the backend reports via
+// WorkItem.DescriptionMarkdown, and replaces ReproSteps for bugs that use it.
+type WorkItemUpdate struct {
+	// Rev, when non-zero, makes Azure DevOps reject the update if the work
+	// item has changed since that revision. GitHub ignores it.
+	Rev         int
+	Title       *string
+	Description *string
+}
+
 // PullRequest is the neutral representation of a pull request.
 type PullRequest struct {
 	Identity       Identity

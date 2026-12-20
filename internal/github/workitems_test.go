@@ -2,6 +2,7 @@ package github
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -734,6 +735,31 @@ func TestClient_GetWorkItem(t *testing.T) {
 	}
 	if _, err := c.GetWorkItem(6); err == nil {
 		t.Error("GetWorkItem() on a pull request: want error, got nil")
+	}
+}
+
+func TestClient_UpdateWorkItem(t *testing.T) {
+	var method, path, body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, path = r.Method, r.URL.Path
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+
+	c := NewClient("o", "r", "tok")
+	c.SetBaseURL(srv.URL)
+
+	title := "T"
+	if err := c.UpdateWorkItem(5, &title, nil); err != nil {
+		t.Fatalf("UpdateWorkItem() error = %v", err)
+	}
+	if method != "PATCH" || path != "/repos/o/r/issues/5" {
+		t.Errorf("got %s %s", method, path)
+	}
+	if body != `{"title":"T"}` {
+		t.Errorf("body = %s, want only the title", body)
 	}
 }
 

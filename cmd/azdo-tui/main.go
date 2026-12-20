@@ -53,6 +53,8 @@ func run(args []string) error {
 		return demo.Run(version, commit)
 	case cli.ActionTicketExport:
 		return runExport(args[3:])
+	case cli.ActionTicketImport:
+		return runImport(args[3:])
 	default:
 		return runTUI()
 	}
@@ -77,6 +79,8 @@ Usage:
   azdo demo         Launch with mock data (for screenshots/demos)
   azdo ticket export [--scope SCOPE] ID
                     Print a work item as Markdown with YAML front matter
+  azdo ticket import FILE
+                    Update a work item from a file written by 'azdo ticket export'
   azdo --help       Show this help message
   azdo --version    Show version information
 

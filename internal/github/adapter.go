@@ -405,6 +405,23 @@ func (a *Adapter) GetWorkItem(scope string, id int) (*provider.WorkItem, error) 
 	return a.mc.GetWorkItem(scope, id)
 }
 
+// UpdateWorkItem changes the title and/or body of an issue. u.Rev is ignored:
+// GitHub has no conditional update for issues. scope routes to the correct
+// per-repo Client.
+func (a *Adapter) UpdateWorkItem(scope string, id int, u provider.WorkItemUpdate) error {
+	if a.mc == nil {
+		return fmt.Errorf("no client configured")
+	}
+	c := a.mc.ClientFor(scope)
+	if c == nil {
+		return fmt.Errorf("no client for scope %q", scope)
+	}
+	if u.Title == nil && u.Description == nil {
+		return nil
+	}
+	return c.UpdateWorkItem(id, u.Title, u.Description)
+}
+
 // GetWorkItemTypeStates returns the valid states for the given work item type.
 // GitHub issues support exactly two states (open, closed); the Client returns
 // them as neutral provider.WorkItemTypeState values directly.

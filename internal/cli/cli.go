@@ -10,6 +10,7 @@ const (
 	ActionVersion                    // azdo --version: show version
 	ActionDemo                       // azdo demo: run with mock data
 	ActionTicketExport               // azdo ticket export: print a work item as Markdown
+	ActionTicketImport               // azdo ticket import: update a work item from Markdown
 )
 
 // String returns the string representation of an Action.
@@ -27,6 +28,8 @@ func (a Action) String() string {
 		return "demo"
 	case ActionTicketExport:
 		return "ticket export"
+	case ActionTicketImport:
+		return "ticket import"
 	default:
 		return "unknown"
 	}
@@ -52,6 +55,8 @@ func ParseArgs(args []string) Action {
 			switch args[2] {
 			case "export":
 				return ActionTicketExport
+			case "import":
+				return ActionTicketImport
 			}
 		}
 		return ActionHelp

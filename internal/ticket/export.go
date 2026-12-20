@@ -19,15 +19,17 @@ import (
 )
 
 // frontMatter is the YAML header of an exported work item. Rev is the
-// concurrency token for Azure DevOps, UpdatedAt the one for GitHub.
+// concurrency token for Azure DevOps, UpdatedAt the one for GitHub. Tags is a
+// pointer so that import can tell a missing key (leave tags alone) from
+// `tags: []` (remove all tags).
 type frontMatter struct {
-	Scope     string   `yaml:"scope"`
-	ID        int      `yaml:"id"`
-	Rev       int      `yaml:"rev,omitempty"`
-	UpdatedAt string   `yaml:"updated_at,omitempty"`
-	Title     string   `yaml:"title"`
-	State     string   `yaml:"state"`
-	Tags      []string `yaml:"tags,flow"`
+	Scope     string    `yaml:"scope"`
+	ID        int       `yaml:"id"`
+	Rev       int       `yaml:"rev,omitempty"`
+	UpdatedAt string    `yaml:"updated_at,omitempty"`
+	Title     string    `yaml:"title"`
+	State     string    `yaml:"state"`
+	Tags      *[]string `yaml:"tags,flow"`
 }
 
 // Export renders wi as Markdown with YAML front matter. An HTML description
@@ -38,13 +40,14 @@ func Export(wi provider.WorkItem) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("work item id %q is not a number", wi.Identity.ID)
 	}
+	tags := splitTags(wi.Tags)
 	fm := frontMatter{
 		Scope: wi.Identity.Scope,
 		ID:    id,
 		Rev:   wi.Rev,
 		Title: wi.Title,
 		State: wi.State,
-		Tags:  splitTags(wi.Tags),
+		Tags:  &tags,
 	}
 	if wi.Identity.Kind == provider.KindGitHub {
 		fm.UpdatedAt = wi.ChangedDate.UTC().Format(time.RFC3339)
@@ -54,21 +57,32 @@ func Export(wi provider.WorkItem) (string, error) {
 		return "", err
 	}
 
-	desc := wi.EffectiveDescription()
-	if !wi.DescriptionMarkdown {
-		if desc, err = htmlToMarkdown(desc); err != nil {
-			return "", fmt.Errorf("convert description: %w", err)
-		}
+	desc, err := descriptionMarkdown(wi)
+	if err != nil {
+		return "", err
 	}
 
 	var sb strings.Builder
 	sb.WriteString("---\n")
 	sb.Write(header)
 	sb.WriteString("---\n")
-	if desc = strings.TrimSpace(desc); desc != "" {
+	if desc != "" {
 		sb.WriteString(desc + "\n")
 	}
 	return sb.String(), nil
+}
+
+// descriptionMarkdown returns the description (Repro Steps for bugs that use
+// it) as trimmed Markdown.
+func descriptionMarkdown(wi provider.WorkItem) (string, error) {
+	desc := wi.EffectiveDescription()
+	if !wi.DescriptionMarkdown {
+		var err error
+		if desc, err = htmlToMarkdown(desc); err != nil {
+			return "", fmt.Errorf("convert description: %w", err)
+		}
+	}
+	return strings.TrimSpace(desc), nil
 }
 
 // splitTags splits the "; "-separated tag string both backends use.
